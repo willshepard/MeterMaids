@@ -2,7 +2,7 @@
 
 Virginia Tech CMDA Capstone, Fall 2026, for **Connected Things Inc.**
 
-Code for analyzing a year of 15-minute smart water meter data from Galveston, TX (about 25,000 meters).
+Code for analyzing a year of 15-minute synthetic smart water meter data from Galveston, TX (about 25,000 meters).
 The goal is to understand water use across a whole utility without inspecting every meter by hand.
 The repository covers four pieces of work:
 
