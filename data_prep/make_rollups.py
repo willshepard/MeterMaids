@@ -13,9 +13,10 @@ week_start_local), usage_m3 (sum of the 15-minute values; null if all were null)
 values in the bucket), max_15min_m3 (peak 15-minute value). Daily and weekly also get expected_reads
 (96 per day, adjusted on daylight-saving days): n_reads below it = gaps, above it = duplicates.
 
-Input:   combined_galveston_reduced.parquet (meter_uuid, timestamp_UTC, water_usage_m3), in this folder
-Outputs: combined_galveston_hourly.parquet (next: trim.py), combined_galveston_daily.parquet,
-         combined_galveston_weekly.parquet, in this folder
+Input:   data/combined_galveston_reduced.parquet (meter_uuid, timestamp_UTC, water_usage_m3)
+Outputs: data/combined_galveston_hourly.parquet (next: trim.py), data/combined_galveston_daily.parquet,
+         data/combined_galveston_weekly.parquet
+(data/ is the folder at the top of the repository)
 Memory:  about 0.6 GB per 2 million rows in a batch; lower TARGET_ROWS_PER_CHUNK if you run out.
 
 Usage: python make_rollups.py
@@ -32,7 +33,7 @@ import polars as pl
 # SETTINGS
 # ---------------------------------------------------------------------------
 ROLLUPS = ["hourly", "daily", "weekly"]   # which files to build
-HERE = Path(__file__).resolve().parent    # input and outputs sit next to this script
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"   # input and outputs: data/ at the top of the repository
 READINGS_FILE = "combined_galveston_reduced.parquet"
 LOCAL_TZ = "America/Chicago"
 TARGET_ROWS_PER_CHUNK = 2_000_000         # 15-minute rows per batch (lower = less memory)
@@ -64,14 +65,14 @@ def rollup(chunk, name):
 
 
 def main():
-    raw = pl.scan_parquet(HERE / READINGS_FILE)
+    raw = pl.scan_parquet(DATA_DIR / READINGS_FILE)
     n_rows = raw.select(pl.len()).collect().item()
     meters = raw.select("meter_uuid").unique().sort("meter_uuid").collect(engine="streaming")["meter_uuid"].to_list()
     step = max(1, TARGET_ROWS_PER_CHUNK * len(meters) // n_rows)
     batches = [meters[i:i + step] for i in range(0, len(meters), step)]
     print(f"{n_rows:,} rows, {len(meters):,} meters -> {len(batches)} batches; building {', '.join(ROLLUPS)}")
 
-    parts = {r: HERE / f"{r}_parts" for r in ROLLUPS}       # temporary batch files, deleted at the end
+    parts = {r: DATA_DIR / f"{r}_parts" for r in ROLLUPS}       # temporary batch files, deleted at the end
     for d in parts.values():
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
@@ -93,7 +94,7 @@ def main():
         print(f"  batch {i + 1}/{len(batches)}: {chunk.height:,} rows")
 
     for r in ROLLUPS:
-        out = HERE / SPECS[r][2]
+        out = DATA_DIR / SPECS[r][2]
         pl.scan_parquet(sorted(parts[r].glob("part_*.parquet"))).sink_parquet(out, compression="zstd")
         shutil.rmtree(parts[r])
         expected = pl.lit(4) if r == "hourly" else pl.col("expected_reads")

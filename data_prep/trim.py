@@ -10,8 +10,9 @@ A meter is kept if it
 An hour counts as having data if it has at least one 15-minute reading (n_reads > 0).
 It also prints how many meters other gap limits would keep, to help choose MAX_GAP_HOURS.
 
-Input:  combined_galveston_hourly.parquet (from make_rollups.py), in this folder
-Output: final_trimmed.parquet, in this folder (the input of anomaly_detection/inject.py)
+Input:  data/combined_galveston_hourly.parquet (from make_rollups.py)
+Output: data/final_trimmed.parquet (the input of the notebooks and of anomaly_detection/)
+(data/ is the folder at the top of the repository)
 The output is checked after writing: right meters, no rows outside the period, no gap over the limit.
 
 Usage: python trim.py
@@ -26,7 +27,7 @@ import polars as pl
 # ---------------------------------------------------------------------------
 # SETTINGS
 # ---------------------------------------------------------------------------
-HERE = Path(__file__).resolve().parent         # input and output sit next to this script
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"   # input and output: data/ at the top of the repository
 HOURLY_FILE = "combined_galveston_hourly.parquet"
 TRIMMED_FILE = "final_trimmed.parquet"
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)   # UTC; END is exclusive, so the last hour kept
@@ -54,7 +55,7 @@ def longest_gaps(lf, meter_ids):
 
 
 def main():
-    hourly = pl.scan_parquet(HERE / HOURLY_FILE)
+    hourly = pl.scan_parquet(DATA_DIR / HOURLY_FILE)
 
     # 1. each meter's first reading, last reading before END, and hours with data in the period
     meters = (hourly.filter(pl.col("n_reads") > 0).group_by("meter_id")
@@ -91,7 +92,7 @@ def main():
         f"{t:.0%}: {spans.filter(pl.col('pct_hours') >= t).height:,}" for t in (0.80, 0.90, 0.95, 0.99)))
 
     # 4. write the kept meters' rows inside the period
-    out = HERE / TRIMMED_FILE
+    out = DATA_DIR / TRIMMED_FILE
     hourly.filter(in_period, pl.col("meter_id").is_in(keep["meter_id"].implode())).sink_parquet(out, compression="zstd")
 
     # 5. check the written file on its own

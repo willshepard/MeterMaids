@@ -18,22 +18,22 @@ measure which ones the model finds and how often it flags meters with no injecte
 | `false_positives.py` | False-alarm table for every saved run. |
 | `run_compression.py` | Optional. What PAA compression (6, 12, 24 hours) costs IF3, on the development samples. |
 | `anomaly_detection_final_plots.py` | Step 5. The report figures. |
-| `archive/` | IF1 (`if_baseline.py`, the original model) and IF2 (`if_model_2.py`), replaced by IF3. `evaluate.py` can still score them. |
+| `archive/` | IF1 (`if_baseline.py`, the original model, which also writes the clean meter list) and IF2 (`if_model_2.py`), replaced by IF3. `evaluate.py` can still score them. See `archive/README.md`. |
 
 Every script has a **SETTINGS** block at the top (seed, full data or sample, model) and a docstring
 listing its inputs and outputs.
 
 ## Data (not in the repository)
 
-Put these two files or their equivalents from Connected Things into this folder, next to the scripts:
+The scripts read two files from `data/` at the top of the repository:
 
-- `final_trimmed.parquet`: hourly data, one row per meter-hour: `meter_id`, `timestamp_utc` (UTC),
-  `usage_m3`, `n_reads` (15-minute reads in the hour, complete = 4), `max_15min_m3`
-- `combined_accepted.parquet`: the clean meter list (`meter_id`), meters IF1 did not flag
-  (made by `if_combined_pipeline.ipynb` at the top level of the repository)
+- `final_trimmed.parquet`: hourly data from `data_prep/trim.py`, one row per meter-hour: `meter_id`,
+  `timestamp_utc` (UTC), `usage_m3`, `n_reads` (15-minute reads in the hour, complete = 4), `max_15min_m3`
+- `combined_accepted.parquet`: the clean meter list (`meter_id`), meters IF1 did not flag. Make it once with
+  `python archive/if_baseline.py` (or the notebook `archive/if_combined_pipeline.ipynb`, same result)
 
-The injected data and samples the scripts make are written to this folder too; results and figures go to
-`eval_results/`, which is created when needed. Data files and `eval_results/` are ignored by git.
+The injected data and samples the scripts make are written to this folder; results and figures go to
+`eval_results/`, which is created when needed. Both are ignored by git.
 Run each script from this folder, e.g. `python inject.py`.
 
 ## Setup
@@ -46,6 +46,7 @@ pip install -r requirements.txt
 
 | Step | Command | Settings to check |
 |---|---|---|
+| 0 | `python archive/if_baseline.py` | once: writes the clean meter list to `data/` |
 | 1 | `python inject.py` | `SEED` (7, then 42) |
 | 2 | `python make_sample.py` | same `SEED`; `FULL = True` (use `False` for the development sample used by `run_compression.py`) |
 | 3–4 | `python run_full.py` | `SEEDS`, `DETECTORS` |

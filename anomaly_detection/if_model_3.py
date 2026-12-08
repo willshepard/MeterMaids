@@ -28,7 +28,7 @@ EPISODES
     after the fact (usually in the last days of a leak): IF3 reviews a period, it does not raise
     real-time alarms.
 
-TRIED AND NOT USED (see the tech memos)
+TRIED AND NOT USED (details in the final report)
     - every day keeping its ratio (no strongest-day step): far fewer anomalies caught
     - a time-of-day burst feature (biggest hour per 6-hour window vs the same window in the past), alone
       or in a separate burst forest: fewer anomalies caught and bursts still missed, because an injected

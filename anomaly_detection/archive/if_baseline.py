@@ -1,10 +1,18 @@
 """
 if_baseline.py - IF1, the original Isolation Forest model (ARCHIVED: replaced by IF3, if_model_3.py).
 
-Copied step for step from if_combined_pipeline.ipynb (cells 6-12, top level of the repository) so
-evaluate.py can score it the same way as the newer models (DETECTOR = "IF1").
-This is the model that built the clean meter list (it flagged its top 0.1% of meter-days and every
-meter with a flag was removed).
+Copied step for step from if_combined_pipeline.ipynb (cells 6-12, in this folder) so evaluate.py can
+score it the same way as the newer models (DETECTOR = "IF1").
+This is the model that builds the clean meter list (it flags its top 0.1% of meter-days and every
+meter with a flag is removed). Run it on its own to write that list:
+
+    python if_baseline.py     (from this folder; about the same time and memory as one evaluate.py run)
+
+    Input:   data/final_trimmed.parquet (data/ at the top of the repository)
+    Outputs: data/combined_accepted.parquet   clean meters: meter_id, flag_days (0), rejected_by ("accepted")
+             data/combined_rejected.parquet   removed meters: meter_id, flag_days, rejected_by
+                                              ("windows only", "summary only" or "both")
+    Same files and columns as the save step of if_combined_pipeline.ipynb.
 
 HOW IT SCORES A METER-DAY
     1. Four 6-hour local windows (night 00-06, morning 06-12, midday 12-18, evening 18-24); only
@@ -22,6 +30,8 @@ no better than chance (about 16), mostly because a few very high-use meters took
 
 AI disclosure: this script was written with help from Claude (Anthropic).
 """
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 from sklearn.ensemble import IsolationForest
@@ -33,6 +43,9 @@ MODELS = {"windows": RCOLS, "summary": ["max_total", "r_daily"]}
 FLOOR = 0.02            # m3: smallest "normal" a window can have
 OCCUPIED = 0.05         # m3/day: days above this build each meter's normal
 N_TREES, MAX_SAMPLES, SEED = 200, 256, 42
+TOP_FRAC = 0.001        # clean list: flag the top 0.1% of meter-days
+MIN_FLAG_DAYS = 1       # clean list: a meter with this many flagged days is removed
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"     # data/ at the top of the repository
 
 
 def score_days(hourly_lf):
@@ -82,3 +95,35 @@ def score_days(hourly_lf):
                            pct_summary=pl.col("score_summary").rank() / pl.len())
     day = day.with_columns(combined=pl.max_horizontal("pct_windows", "pct_summary"))
     return day.select("meter_id", "date", "combined", "pct_windows", "pct_summary")
+
+
+def write_clean_list(data_dir=DATA_DIR):
+    """Score every meter-day, flag the top TOP_FRAC, and write the accepted / rejected meter lists
+    (the save step of if_combined_pipeline.ipynb)."""
+    day = score_days(pl.scan_parquet(data_dir / "final_trimmed.parquet"))
+    cutoff = float(day["combined"].quantile(1 - TOP_FRAC))
+    day = day.with_columns(flag=pl.col("combined") > cutoff,
+                           driver=pl.when(pl.col("pct_windows") >= pl.col("pct_summary"))
+                                    .then(pl.lit("windows")).otherwise(pl.lit("summary")))
+    comb = (day.group_by("meter_id")
+               .agg(flag_days=pl.col("flag").sum(),
+                    by_w=(pl.col("flag") & (pl.col("driver") == "windows")).any(),
+                    by_s=(pl.col("flag") & (pl.col("driver") == "summary")).any())
+               .with_columns(rejected_by=pl.when(pl.col("by_w") & pl.col("by_s")).then(pl.lit("both"))
+                                           .when(pl.col("by_w")).then(pl.lit("windows only"))
+                                           .when(pl.col("by_s")).then(pl.lit("summary only"))
+                                           .otherwise(pl.lit("accepted")))
+               .select("meter_id", "flag_days", "rejected_by"))
+    rejected = comb.filter(pl.col("flag_days") >= MIN_FLAG_DAYS).sort("flag_days", descending=True)
+    accepted = comb.filter(pl.col("flag_days") < MIN_FLAG_DAYS).sort("meter_id")
+    rejected.write_parquet(data_dir / "combined_rejected.parquet")
+    accepted.write_parquet(data_dir / "combined_accepted.parquet")
+    print(f"{day.height:,} meter-days scored, {day['flag'].sum():,} flagged (top {TOP_FRAC:.1%})")
+    print(f"{comb.height:,} meters: {rejected.height:,} removed ({rejected.height / comb.height:.1%}), "
+          f"{accepted.height:,} clean")
+    print(rejected.group_by("rejected_by").len().sort("len", descending=True))
+    print(f"Wrote {data_dir / 'combined_accepted.parquet'} and combined_rejected.parquet")
+
+
+if __name__ == "__main__":
+    write_clean_list()

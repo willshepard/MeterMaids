@@ -1,2 +1,0 @@
-- baseline_if is IF1
-- baseline_if combines the three files: windows_if, summaries_if, and if_combined_pipeline into one runnable file

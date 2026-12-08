@@ -20,10 +20,10 @@ Anomaly types (sizes scale with each meter's mean hourly usage)
     Types and sizes are equally likely. The same SEED (with the same input files) always gives the same
     anomalies.
 
-Inputs (in this folder)
-    final_trimmed.parquet       hourly data: meter_id, timestamp_utc (UTC), usage_m3, n_reads
-                                (15-minute reads in the hour, complete = 4), max_15min_m3
-    combined_accepted.parquet   clean meter list (meter_id)
+Inputs (in data/ at the top of the repository)
+    final_trimmed.parquet       hourly data from data_prep/trim.py: meter_id, timestamp_utc (UTC), usage_m3,
+                                n_reads (15-minute reads in the hour, complete = 4), max_15min_m3
+    combined_accepted.parquet   clean meter list (meter_id), from archive/if_baseline.py
 Outputs (in this folder)
     hourly_injected_seed<SEED>.parquet   input data + anomalies, plus columns injected_m3,
                                           injected_rate_m3_per_hour, is_burst, anomaly_id, is_anomaly
@@ -49,9 +49,9 @@ import polars as pl
 SEED = 7                   # which meters and anomalies are drawn (in final report we used: 7 and 42)
 FRAC_METERS = 0.15         # share of clean meters that get one anomaly each
 
-HERE = Path(__file__).resolve().parent     # every input and output file sits next to this script
-INPUT_FILE = "final_trimmed.parquet"
-CLEAN_LIST_FILE = "combined_accepted.parquet"   # set to None to allow every meter
+HERE = Path(__file__).resolve().parent     # outputs are written next to this script
+INPUT_FILE = "../data/final_trimmed.parquet"                  # relative to this folder
+CLEAN_LIST_FILE = "../data/combined_accepted.parquet"         # set to None to allow every meter
 
 ANOMALY_TYPES = ["slow_leak", "growing_leak", "burst"]
 TYPE_PROBS = [1 / 3, 1 / 3, 1 / 3]

@@ -8,8 +8,8 @@ FULL = False (quick development sample): up to PER_CELL anomalous meters per ano
 Either way it keeps injected_m3, so evaluate.py can rebuild each meter's original usage
 (usage_m3 - injected_m3) and score every meter with and without its anomaly.
 
-Inputs (in this folder, from inject.py)
-    hourly_injected_seed<SEED>.parquet, anomaly_labels_seed<SEED>.csv, combined_accepted.parquet
+Inputs (in this folder, from inject.py, plus the clean meter list)
+    hourly_injected_seed<SEED>.parquet, anomaly_labels_seed<SEED>.csv, ../data/combined_accepted.parquet
 Outputs (in this folder)
     FULL = True:   sample_hourly_full_seed<SEED>.parquet, sample_labels_full_seed<SEED>.csv
     FULL = False:  sample_hourly_seed<SEED>.parquet,      sample_labels_seed<SEED>.csv
@@ -29,8 +29,8 @@ import polars as pl
 SEED = 7                   # injection run to use (inject.py SEED): 7 or 42
 FULL = True                # True = all clean-list meters; False = small development sample
 
-HERE = Path(__file__).resolve().parent     # every input and output file sits next to this script
-CLEAN_LIST_FILE = "combined_accepted.parquet"
+HERE = Path(__file__).resolve().parent     # inputs and outputs sit next to this script
+CLEAN_LIST_FILE = "../data/combined_accepted.parquet"         # relative to this folder
 PER_CELL = 45              # sample only: anomalous meters per type x size (up to 405)
 N_CLEAN = 600              # sample only: meters with no anomaly
 SAMPLE_SEED = 0            # sample only: random draw of meters
