@@ -19,6 +19,7 @@ MeterMaids/
 ├── requirements.txt              Python packages for everything below
 ├── data_prep/
 │   ├── make_rollups.py           15-minute reads -> hourly, daily and weekly files
+│   ├── 6hr_chunking.py           Hourly reads -> 6 hour chunks. Run after make_rollups.py
 │   └── trim.py                   keep meters that recorded all of 2024 -> final_trimmed.parquet
 ├── water_meter_filter_pipe.ipynb filter the data to 0.625" (residential) meters
 ├── meter_clustering.ipynb        k-means and GMM clustering of meter usage profiles
@@ -47,7 +48,7 @@ Files the code builds:
 |---|---|---|
 | `combined_galveston_hourly.parquet` (also `_daily`, `_weekly`) | `data_prep/make_rollups.py` | hourly totals for every meter |
 | `final_trimmed.parquet` | `data_prep/trim.py` | hourly data for meters that recorded from January 1, 2024 to the end of the year with no gap over 24 hours: `meter_id`, `timestamp_utc` (UTC), `usage_m3`, `n_reads` (15-minute reads in the hour, complete = 4), `max_15min_m3` |
-| `final_trimmed_6h_chunks.parquet` | 6-hour sums of `final_trimmed.parquet` | the same data in 6-hour totals starting at 00, 06, 12 and 18 UTC (`meter_id`, `timestamp_utc`, `usage_m3`, `n_reads`) |
+| `combined_galveston_6h_chunks.parquet` | `data_prep/6hr_chunking.py` | the same data in 6-hour totals starting at 00, 06, 12 and 18 UTC (`meter_id`, `timestamp_utc`, `usage_m3`, `n_reads`, `max_hourly_m3`, `max_15min_m3`) |
 | `*_0625.parquet` | `water_meter_filter_pipe.ipynb` | the two files above, 0.625" meters only |
 | `combined_accepted.parquet`, `combined_rejected.parquet` | `anomaly_detection/archive/if_baseline.py` | clean meter list for anomaly testing, and the meters removed |
 
